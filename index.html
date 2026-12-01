@@ -4065,6 +4065,88 @@ function downloadPPTX(){
     tableRows(s,6.8,hoodY,['Neighborhood','GR/RLS','Rel.','HTR'],hoodRows,[3.0,1.1,1.1,0.9]);
   });
 
+  // ── Every table on the Exec Summary screen, exactly as shown (values, Δ WoW, colours) ──
+  // Built from the rendered panels, so new tables appear in the export automatically.
+  // Wrapped in try/catch: if anything fails, the summary slide above still downloads.
+  try{
+    if(tab==='__exec__'){
+      const toHex=c=>{const m=String(c||'').match(/rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/);return m?[m[1],m[2],m[3]].map(v=>(+v).toString(16).padStart(2,'0')).join('').toUpperCase():null;};
+      const runsOf=(node,inh,out)=>{
+        node.childNodes.forEach(ch=>{
+          if(ch.nodeType===3){
+            const t=ch.textContent.replace(/\s+/g,' ');
+            if(t.trim()) out.push({text:t,options:{color:inh.color,bold:inh.bold}});
+          } else if(ch.nodeType===1){
+            if(/^(BUTTON|STYLE|SCRIPT|TEXTAREA|CANVAS)$/.test(ch.tagName)) return;
+            const cs=getComputedStyle(ch);
+            const block=ch.tagName==='DIV'||cs.display==='block'||cs.display==='flex';
+            if(block&&out.length) out[out.length-1].options.breakLine=true;
+            runsOf(ch,{color:toHex(cs.color)||inh.color,bold:parseInt(cs.fontWeight)>=600||cs.fontWeight==='bold'},out);
+          }
+        });
+        return out;
+      };
+      const cellOf=(el,isHead)=>{
+        const cs=getComputedStyle(el);
+        const runs=runsOf(el,{color:toHex(cs.color)||MUTE,bold:parseInt(cs.fontWeight)>=600},[]);
+        if(isHead) return {text:el.textContent.replace(/\s+/g,' ').trim().toUpperCase(),options:{bold:true,color:LABEL,fill:{color:HDR},fontSize:7}};
+        if(!runs.length) return {text:'',options:{}};
+        runs.forEach(r=>{ r.options.color=r.options.color||MUTE; });
+        if(runs[runs.length-1].options.breakLine) delete runs[runs.length-1].options.breakLine;
+        return {text:runs,options:{}};
+      };
+      const lineCount=c=>Array.isArray(c.text)?1+c.text.filter(r=>r.options.breakLine).length:1;
+      const textLen=c=>Array.isArray(c.text)?Math.max(...(c.text.map(r=>r.text.length).concat(0)))+(c.text.length>1?0:0):String(c.text).length;
+      const clean=t=>String(t||'').replace(/^[^A-Za-z0-9֐-׿(]+/,'').trim();
+      const tables=[];
+      document.querySelectorAll('#main [data-tbl]').forEach(panel=>{
+        const head=panel.firstElementChild;
+        if(!head) return;
+        let title='',sub='';
+        head.childNodes.forEach(n=>{
+          if(n.nodeType===3) title+=n.textContent;
+          else if(n.nodeType===1&&n.tagName==='SPAN'&&!n.querySelector('button')) sub+=' '+n.textContent;
+        });
+        title=clean(title.replace(/\s+/g,' '));
+        sub=sub.replace(/\s+/g,' ').trim();
+        const tbl=panel.querySelector('table');
+        let rows;
+        if(tbl){
+          rows=[...tbl.querySelectorAll('tr')].filter(tr=>tr.closest('table')===tbl&&!tr.hasAttribute('data-csv-skip'))
+            .map(tr=>[...tr.children].filter(c=>/^T[DH]$/.test(c.tagName)).map(c=>cellOf(c,c.tagName==='TH')));
+        } else {
+          const box=panel.children[1];                       // card layout (e.g. Metrofun): one cell per block
+          if(!box||!box.children.length) return;
+          rows=[[...box.children].map(c=>cellOf(c,false))];
+        }
+        rows=rows.filter(r=>r.length);
+        if(!rows.length||!title) return;
+        const ncol=Math.max(...rows.map(r=>r.length));
+        const maxLen=Array.from({length:ncol},(_,i)=>Math.max(6,...rows.map(r=>r[i]?textLen(r[i]):0)));
+        let colW=maxLen.map(l=>Math.min(4.6,Math.max(0.7,l*0.07+0.25)));
+        const MAXW=12.7, tot=colW.reduce((a,b)=>a+b,0);
+        if(tot>MAXW) colW=colW.map(w=>w*MAXW/tot);
+        const rowH=rows.map(r=>Math.max(0.27,Math.max(...r.map(lineCount))*0.15+0.1));
+        tables.push({title,sub,rows,colW,width:colW.reduce((a,b)=>a+b,0),rowH,height:rowH.reduce((a,b)=>a+b,0)+0.5});
+      });
+      // pack tables onto slides, top to bottom
+      const pages=[]; let cur=null;
+      tables.forEach(t=>{
+        if(!cur||cur.y+t.height>6.95){ cur={y:0.9,items:[]}; pages.push(cur); }
+        cur.items.push({t,y:cur.y}); cur.y+=t.height+0.15;
+      });
+      pages.forEach((pg,pi)=>{
+        addSlide(`V2 Release Performance — Exec tables ${weekLabel} (${pi+1}/${pages.length})`,sl=>{
+          pg.items.forEach(({t,y})=>{
+            sl.addText(t.title.toUpperCase(),{x:0.3,y,w:7,h:0.25,fontSize:9,bold:true,color:INK,charSpacing:1,fontFace:'DM Sans'});
+            if(t.sub) sl.addText(t.sub,{x:7.3,y,w:5.7,h:0.25,fontSize:7.5,color:LABEL,align:'right',fontFace:'DM Sans'});
+            const rowsPx=t.rows.map((r,ri)=>r.map(c=>({...c,options:{fontFace:'DM Sans',fontSize:8,valign:'middle',...(ri%2&&!c.options.fill?{fill:{color:ROWALT}}:{}),...c.options}})));
+            sl.addTable(rowsPx,{x:0.3,y:y+0.28,w:t.width,colW:t.colW,rowH:t.rowH,border:{type:'solid',color:BORDER,pt:0.5},margin:[0.02,0.06,0.02,0.06]});
+          });
+        });
+      });
+    }
+  }catch(e){ console.warn('PPTX: extra Exec tables skipped',e); }
 
   const fileName=`Bird_Release_Performance_${weekLabel.replace(/[^a-zA-Z0-9]/g,'_')}.pptx`;
   prs.write({outputType:'base64'}).then(b64=>{

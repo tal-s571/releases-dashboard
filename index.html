@@ -4032,9 +4032,12 @@ function downloadPPTX(){
     const kpis=[
       {l:'Total Releases',v:fmtN(overall.count),d:overallPrev?`${overall.count>overallPrev.count?'↑ +':'↓ -'}${Math.abs(pctChange(overall.count,overallPrev.count)||0).toFixed(1)}% WoW`:null,ok:overall.count>=(overallPrev?.count||0)},
       {l:'Avg GR/RLS',v:fmt$(overall.avgGRR),d:overallPrev?`${overall.avgGRR>overallPrev.avgGRR?'↑ +':'↓ -'}${Math.abs(pctChange(overall.avgGRR,overallPrev.avgGRR)||0).toFixed(1)}% WoW`:null,ok:overall.avgGRR>=(overallPrev?.avgGRR||0)},
-      {l:'Avg HTR',v:fmtH(overall.avgHTR),d:overallPrev&&overall.avgHTR!=null&&overallPrev.avgHTR!=null?`${overall.avgHTR<overallPrev.avgHTR?'↑ -':'↓ +'}${Math.abs(pctChange(overall.avgHTR,overallPrev.avgHTR)||0).toFixed(1)}% WoW`:null,ok:overall.avgHTR!=null&&overallPrev?.avgHTR!=null&&overall.avgHTR<overallPrev.avgHTR},
+      {l:'Med HTR',v:fmtH(overall.avgHTR),d:overallPrev&&overall.avgHTR!=null&&overallPrev.avgHTR!=null?`${overall.avgHTR<overallPrev.avgHTR?'↑ -':'↓ +'}${Math.abs(pctChange(overall.avgHTR,overallPrev.avgHTR)||0).toFixed(1)}% WoW`:null,ok:overall.avgHTR!=null&&overallPrev?.avgHTR!=null&&overall.avgHTR<overallPrev.avgHTR},
+      {l:'Ride Capture (24h)',v:overall.captureRate24h!=null?(overall.captureRate24h*100).toFixed(1)+'%':'—',
+       d:overallPrev&&overall.captureRate24h!=null&&overallPrev.captureRate24h!=null?`${overall.captureRate24h>=overallPrev.captureRate24h?'↑ +':'↓ -'}${Math.abs(pctChange(overall.captureRate24h,overallPrev.captureRate24h)||0).toFixed(1)}% (${overall.captureRate24h>=overallPrev.captureRate24h?'+':'-'}${Math.abs((overall.captureRate24h-overallPrev.captureRate24h)*100).toFixed(1)}pp) WoW`:null,
+       ok:overall.captureRate24h!=null&&overallPrev?.captureRate24h!=null&&overall.captureRate24h>=overallPrev.captureRate24h},
     ];
-    kpis.forEach((k,i)=>kpiBox(s,0.3+i*4.3,0.85,4.0,k.l,k.v,k.d,k.ok));
+    kpis.forEach((k,i)=>kpiBox(s,0.3+i*3.2,0.85,3.0,k.l,k.v,k.d,k.ok));
 
     // ── LEFT: Opportunities & Underperforming (all release types) ──
     sectionLabel(s,0.3,1.98,6.2,`Opportunities & Underperforming · ${chargeLabel}`);
@@ -4056,13 +4059,13 @@ function downloadPPTX(){
     const typeRows=Object.entries(overall.byType)
       .filter(([t])=>!EXCLUDE_TYPES.test(t))
       .sort((a,b)=>b[1].count-a[1].count).slice(0,5)
-      .map(([t,d])=>[formatTypeLabel(t),fmtN(d.count),(d.count/overall.count*100).toFixed(0)+'%',fmt$(d.avgGRR),fmtH(d.avgHTR)]);
-    tableRows(s,6.8,2.22,['Type','Rel.','Share','GR/RLS','HTR'],typeRows,[2.5,0.95,0.95,0.95,0.85]);
+      .map(([t,d])=>[formatTypeLabel(t),fmtN(d.count),(d.count/overall.count*100).toFixed(0)+'%',fmt$(d.avgGRR),fmtH(d.avgHTR),d.captureRate24h!=null?(d.captureRate24h*100).toFixed(0)+'%':'—']);
+    tableRows(s,6.8,2.22,['Type','Rel.','Share','GR/RLS','Med HTR','Capture'],typeRows,[1.9,0.8,0.8,0.95,0.95,0.8]);
 
     const hoodY=2.22+0.28+typeRows.length*0.3+0.32;
     sectionLabel(s,6.8,hoodY-0.26,6.2,'Top Neighborhoods');
-    const hoodRows=topHoods.slice(0,6).map(h=>[h.name,fmt$(h.avgGRR),fmtN(h.count),fmtH(h.avgHTR)]);
-    tableRows(s,6.8,hoodY,['Neighborhood','GR/RLS','Rel.','HTR'],hoodRows,[3.0,1.1,1.1,0.9]);
+    const hoodRows=topHoods.slice(0,6).map(h=>[h.name,fmt$(h.avgGRR),fmtN(h.count),fmtH(h.avgHTR),h.captureRate24h!=null?(h.captureRate24h*100).toFixed(0)+'%':'—']);
+    tableRows(s,6.8,hoodY,['Neighborhood','GR/RLS','Rel.','Med HTR','Capture'],hoodRows,[2.6,0.95,0.85,0.95,0.85]);
   });
 
   // ── Every table on the Exec Summary screen, exactly as shown (values, Δ WoW, colours) ──
